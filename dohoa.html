@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>A1 Ball v3 (Final Mechanics)</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --panel: #171c22;
+      --panel2: #12161c;
+      --text: #e9eef5;
+      --muted: #aab4c0;
+      --accent: #f1c40f; 
+      --btn: #2980b9;
+      --btn-hover: #3498db;
+      --stroke: rgba(255,255,255,.18);
+    }
+    
+    html, body {
+      height: 100%;
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    #wrap {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      box-sizing: border-box;
+      background: radial-gradient(circle at center, #1a202c 0%, #0b0f14 100%);
+    }
+
+    canvas {
+      background: #395942;
+      border-radius: 4px;
+      box-shadow: 0 20px 50px rgba(0,0,0,.7);
+      border: 4px solid #bdc3c7;
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    /* --- UI OVERLAYS --- */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,.75);
+      padding: 18px;
+      box-sizing: border-box;
+      z-index: 10;
+      backdrop-filter: blur(4px);
+      transition: opacity 0.2s ease;
+    }
+
+    .panel {
+      width: min(480px, 96vw);
+      background: linear-gradient(180deg, var(--panel), var(--panel2));
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: 12px;
+      box-shadow: 0 18px 70px rgba(0,0,0,.8);
+      padding: 24px;
+      animation: slideIn 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+    }
+
+    @keyframes slideIn {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .title {
+      margin: 0 0 8px 0;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: #fff;
+    }
+
+    .sub {
+      margin: 0 0 20px 0;
+      color: var(--muted);
+      line-height: 1.5;
+      font-size: 14px;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 0;
+      border-top: 1px solid rgba(255,255,255,.08);
+    }
+    .row:first-of-type { border-top: none; }
+
+    .label { font-size: 15px; font-weight: 500; color: var(--text); }
+
+    input[type="number"] {
+      width: 60px; padding: 8px; border-radius: 6px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.3); color: white;
+      font-size: 14px; text-align: center; outline: none;
+    }
+    input[type="number"]:focus { border-color: var(--accent); }
+
+    .badge {
+      padding: 4px 8px; border-radius: 4px;
+      background: rgba(255,255,255,.08);
+      font-size: 12px; color: var(--muted);
+    }
+
+    button {
+      border: none; border-radius: 8px; padding: 12px 16px;
+      font-size: 15px; font-weight: 600; cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button:active { transform: scale(0.96); }
+
+    .btn-primary {
+      width: 100%; margin-top: 20px;
+      background: var(--accent); color: #0f150f;
+      box-shadow: 0 4px 15px rgba(241, 196, 15, 0.3);
+    }
+    .btn-primary:hover { background: #f39c12; }
+
+    .btn-pick {
+      background: rgba(255,255,255,.1); color: var(--text);
+      padding: 6px 12px; font-size: 13px;
+    }
+    .btn-pick:hover { background: rgba(255,255,255,.2); }
+
+    .stadium-display { display: flex; align-items: center; gap: 8px; }
+
+    .help {
+      margin-top: 18px; padding-top: 14px;
+      border-top: 1px solid rgba(255,255,255,.1);
+      font-size: 13px; color: var(--muted);
+    }
+
+    kbd {
+      background: rgba(255,255,255,.1);
+      border: 1px solid rgba(255,255,255,.2);
+      border-bottom-width: 2px;
+      padding: 2px 6px; border-radius: 4px;
+      font-family: monospace; font-size: 11px; color: #fff;
+    }
+
+    .player-ctrl {
+      margin-top: 8px; display: flex; align-items: center; gap: 8px;
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  </style>
+</head>
+<body>
+
+  <div id="wrap">
+    <canvas id="game"></canvas>
+  </div>
+
+  <!-- START SCREEN -->
+  <div id="startScreen" class="overlay">
+    <div class="panel">
+      <div class="title">A1 Ball v3 <span style="font-size:0.5em; vertical-align: super; color:var(--accent)">FINAL</span></div>
+      <div class="sub">
+        Update: Sút TRÚNG bóng mới tăng tốc (Cooldown 3s).<br>
+        Người chơi có thể di chuyển ra ngoài biên.
+      </div>
+      <button id="goLobby" class="btn-primary">Play Now</button>
+    </div>
+  </div>
+
+  <!-- LOBBY SCREEN -->
+  <div id="lobbyScreen" class="overlay" style="display:none">
+    <div class="panel">
+      <div class="title">Room Settings</div>
+      <div class="sub">Cài đặt thông số trận đấu.</div>
+
+      <div class="row">
+        <div class="label">Time Limit</div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <input id="timeLimit" type="number" min="0" max="15" value="3" />
+          <span class="badge">mins</span>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="label">Score Limit</div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <input id="scoreLimit" type="number" min="0" max="20" value="3" />
+          <span class="badge">goals</span>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="label">Stadium</div>
+        <div class="stadium-display">
+          <span id="stadiumName" style="font-size:14px; font-weight:600; color: var(--accent);">Classic</span>
+          <button id="pickStadium" class="btn-pick">Change</button>
+        </div>
+      </div>
+
+      <button id="startGame" class="btn-primary">Start Game</button>
+
+      <div class="help">
+        <div style="font-weight:bold; margin-bottom:5px;">Controls</div>
+        <div class="player-ctrl">
+          <span class="dot" style="background:#e56e56"></span>
+          <span><b>Red:</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> + Kick: <kbd>Space</kbd></span>
+        </div>
+        <div class="player-ctrl">
+          <span class="dot" style="background:#5689e5"></span>
+          <span><b>Blue:</b> <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> + Kick: <kbd>Num 0</kbd></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER SCREEN -->
+  <div id="gameOverScreen" class="overlay" style="display:none">
+    <div class="panel" style="text-align:center">
+      <div id="gameOverTitle" class="title" style="font-size:32px;">Game Over</div>
+      <div id="gameOverStats" class="sub" style="font-size:18px; color: white;"></div>
+      <button id="backToLobby" class="btn-primary">Back to Menu</button>
+    </div>
+  </div>
+
+<script>
+(() => {
+  // ---------- CONFIG & DOM ----------
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d", { alpha: false });
+
+  // UI Elements
+  const startScreen = document.getElementById("startScreen");
+  const lobbyScreen = document.getElementById("lobbyScreen");
+  const gameOverScreen = document.getElementById("gameOverScreen");
+  const goLobbyBtn = document.getElementById("goLobby");
+  const startGameBtn = document.getElementById("startGame");
+  const backToLobbyBtn = document.getElementById("backToLobby");
+  const pickStadiumBtn = document.getElementById("pickStadium");
+  const stadiumNameEl = document.getElementById("stadiumName");
+  const timeLimitEl = document.getElementById("timeLimit");
+  const scoreLimitEl = document.getElementById("scoreLimit");
+  const gameOverTitleEl = document.getElementById("gameOverTitle");
+  const gameOverStatsEl = document.getElementById("gameOverStats");
+
+  const formatTime = (sec) => {
+    sec = Math.ceil(Math.max(0, sec));
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}:${s.toString().padStart(2, '0')}`;
+  };
+
+  // ---------- STADIUM CONFIG ----------
+  const STADIUMS = {
+    'Classic': {
+      width: 960, height: 540,
+      field: { top: 50, bottom: 490, left: 70, right: 890, goalHalfHeight: 75, goalDepth: 30 }
+    },
+    'Big Stadium': {
+      width: 1600, height: 900,
+      field: { top: 100, bottom: 800, left: 100, right: 1500, goalHalfHeight: 120, goalDepth: 40 }
+    }
+  };
+
+  let currentStadiumKey = 'Classic';
+  let W = 960;
+  let H = 540;
+  let FIELD = STADIUMS['Classic'].field;
+
+  // ---------- GAME VARIABLES ----------
+  let screen = "start";
+  let lastTime = 0;
+  let config = { timeLimit: 180, scoreLimit: 3 };
+  let gameState = { redScore: 0, blueScore: 0, timeLeft: 0, isOver: false };
+
+  // Physics
+  const PHYS = 
+  {
+    playerRadius: 15,
+    playerMass: 2.0,
+    playerBaseAccel: 800, // Gia tốc cơ bản
+    playerDamp: 0.89,
+    playerKickPower: 950,
+    
+    ballRadius: 10,
+    ballMass: 1.0,
+    ballDamp: 0.985,
+    ballRestitution: 0.7,
+    
+    kickDist: 8, 
+    kickCooldownMax: 120, // 3 giây (tại 60fps)
+    boostDuration: 120,    // 3 giây tăng tốc
+    boostMultiplier: 1.5 // 50% tăng tốc
+  };
+
+  // Player Object Structure
+  const createPlayer = (id, color) => ({
+    id, color,
+    x: 0, y: 0, vx: 0, vy: 0,
+    input: { u:0, d:0, l:0, r:0, kick:false },
+    kickTimer: 0,   // Đếm ngược hồi chiêu sút (3s)
+    boostTimer: 0   // Đếm ngược thời gian tăng tốc (1.5s)
+  });
+
+  let players = [ createPlayer('red', '#e56e56'), createPlayer('blue', '#5689e5') ];
+  let ball = { x: 0, y: 0, vx: 0, vy: 0 };
+
+  // ---------- CORE FUNCTIONS ----------
+
+  function setScreen(s) {
+    screen = s;
+    startScreen.style.display = s === 'start' ? 'flex' : 'none';
+    lobbyScreen.style.display = s === 'lobby' ? 'flex' : 'none';
+    gameOverScreen.style.display = s === 'gameover' ? 'flex' : 'none';
+    if (s === 'playing') {
+      lastTime = performance.now();
+      requestAnimationFrame(gameLoop);
+    }
+  }
+
+  function resetPositions() {
+    ball.x = W / 2; ball.y = H / 2;
+    ball.vx = 0; ball.vy = 0;
+
+    players[0].x = W * 0.25; players[0].y = H / 2;
+    players[0].vx = 0; players[0].vy = 0;
+    players[0].kickTimer = 0; players[0].boostTimer = 0;
+
+    players[1].x = W * 0.75; players[1].y = H / 2;
+    players[1].vx = 0; players[1].vy = 0;
+    players[1].kickTimer = 0; players[1].boostTimer = 0;
+  }
+
+  function startGame() {
+    const stadium = STADIUMS[currentStadiumKey];
+    W = stadium.width; H = stadium.height; FIELD = stadium.field;
+    canvas.width = W; canvas.height = H;
+
+    config.timeLimit = parseInt(timeLimitEl.value) * 60 || 999999;
+    config.scoreLimit = parseInt(scoreLimitEl.value) || 999;
+
+    gameState.redScore = 0; gameState.blueScore = 0;
+    gameState.timeLeft = config.timeLimit;
+    gameState.isOver = false;
+
+    resetPositions();
+    setScreen('playing');
+  }
+
+  function goalScored(who) {
+    if (who === 'red') gameState.redScore++; else gameState.blueScore++;
+    if (gameState.redScore >= config.scoreLimit || gameState.blueScore >= config.scoreLimit) {
+      handleGameOver('Score Limit Reached');
+    } else {
+      resetPositions();
+    }
+  }
+
+  function handleGameOver(reason) {
+    gameState.isOver = true;
+    let winner = gameState.redScore > gameState.blueScore ? "RED WINS" : 
+                 (gameState.blueScore > gameState.redScore ? "BLUE WINS" : "DRAW");
+    let color = gameState.redScore > gameState.blueScore ? "#e56e56" : 
+                (gameState.blueScore > gameState.redScore ? "#5689e5" : "#fff");
+
+    gameOverTitleEl.innerText = winner;
+    gameOverTitleEl.style.color = color;
+    gameOverStatsEl.innerText = `${reason} - Final: ${gameState.redScore} - ${gameState.blueScore}`;
+    setTimeout(() => setScreen('gameover'), 100);
+  }
+
+  // Input Handling
+  const keys = {};
+  window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (screen === 'playing' && e.code === 'Escape') setScreen('lobby');
+  });
+  window.addEventListener('keyup', e => keys[e.code] = false);
+
+  function updateInputs() {
+    players[0].input.u = keys['KeyW'] ? 1 : 0;
+    players[0].input.d = keys['KeyS'] ? 1 : 0;
+    players[0].input.l = keys['KeyA'] ? 1 : 0;
+    players[0].input.r = keys['KeyD'] ? 1 : 0;
+    players[0].input.kick = keys['Space'];
+
+    players[1].input.u = keys['ArrowUp'] ? 1 : 0;
+    players[1].input.d = keys['ArrowDown'] ? 1 : 0;
+    players[1].input.l = keys['ArrowLeft'] ? 1 : 0;
+    players[1].input.r = keys['ArrowRight'] ? 1 : 0;
+    players[1].input.kick = keys['Numpad0'] || keys['Digit0'] || keys['Enter'];
+  }
+
+  // --- PHYSICS ENGINE ---
+  function updatePhysics(dt) {
+    // 1. PLAYERS
+    players.forEach(p => {
+      // Logic Sút & Cooldown
+      if (p.kickTimer > 0) p.kickTimer--;
+      if (p.boostTimer > 0) p.boostTimer--;
+
+      // Kích hoạt sút nếu nhấn phím và hết cooldown
+      if (p.input.kick && p.kickTimer === 0) {
+        p.kickTimer = PHYS.kickCooldownMax; 
+        // Note: Boost Timer chỉ kích hoạt khi sút trúng bóng (ở dưới)
+      }
+
+      // Tính gia tốc (Accel)
+      let dX = p.input.r - p.input.l;
+      let dY = p.input.d - p.input.u;
+      if (dX !== 0 && dY !== 0) { let l = Math.sqrt(dX*dX+dY*dY); dX/=l; dY/=l; }
+
+      // Check Goal Area (Vùng cấm địa) để buff 50% tốc
+      let gaDepth = (FIELD.right - FIELD.left) * 0.071; // 7.1% chiều dài sân mỗi bên
+      let gaHalfH = FIELD.goalHalfHeight * 2.2;        // Rộng hơn gôn
+      let inGoalArea = false;
+      
+      // Left Goal Area Check
+      if (p.x >= FIELD.left && p.x <= FIELD.left + gaDepth && 
+          p.y >= (H/2) - gaHalfH && p.y <= (H/2) + gaHalfH) inGoalArea = true;
+          
+      // Right Goal Area Check
+      if (p.x <= FIELD.right && p.x >= FIELD.right - gaDepth && 
+          p.y >= (H/2) - gaHalfH && p.y <= (H/2) + gaHalfH) inGoalArea = true;
+
+      // Áp dụng Speed Boost
+      let currentAccel = PHYS.playerBaseAccel;
+      if (p.boostTimer > 0) currentAccel *= PHYS.boostMultiplier; // Boost do sút bóng
+      if (inGoalArea) currentAccel *= 2; // Boost do đứng trong khu vực gôn
+
+      p.vx += dX * currentAccel * dt;
+      p.vy += dY * currentAccel * dt;
+      
+      // Damping (Ma sát)
+      p.vx *= Math.pow(PHYS.playerDamp, dt * 60);
+      p.vy *= Math.pow(PHYS.playerDamp, dt * 60);
+      
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+
+      // --- PLAYER BOUNDS ---
+      if (p.x < PHYS.playerRadius) { p.x = PHYS.playerRadius; p.vx = 0; }
+      if (p.x > W - PHYS.playerRadius) { p.x = W - PHYS.playerRadius; p.vx = 0; }
+      if (p.y < PHYS.playerRadius) { p.y = PHYS.playerRadius; p.vy = 0; }
+      if (p.y > H - PHYS.playerRadius) { p.y = H - PHYS.playerRadius; p.vy = 0; }
+    });
+
+    // 2. BALL
+    ball.vx *= Math.pow(PHYS.ballDamp, dt * 100);
+    ball.vy *= Math.pow(PHYS.ballDamp, dt * 100);
+    ball.x += ball.vx * dt;
+    ball.y += ball.vy * dt;
+
+    // 3. COLLISION: Player vs Ball
+    players.forEach(p => {
+      let dx = ball.x - p.x, dy = ball.y - p.y;
+      let dist = Math.sqrt(dx*dx + dy*dy);
+      let minDist = PHYS.playerRadius + PHYS.ballRadius;
+
+      // Xử lý cú sút (Chỉ có lực nếu bóng ở gần + vừa bấm sút)
+      let isKickingFrame = p.kickTimer > (PHYS.kickCooldownMax - 10);
+      
+      if (isKickingFrame && dist < minDist + PHYS.kickDist) {
+        let angle = Math.atan2(dy, dx);
+        ball.vx += Math.cos(angle) * PHYS.playerKickPower;
+        ball.vy += Math.sin(angle) * PHYS.playerKickPower;
+        // Kích hoạt boost chạy khi sút TRÚNG bóng
+        p.boostTimer = PHYS.boostDuration;
+      }
+
+      // Xử lý va chạm vật lý (Body Block)
+      if (dist < minDist) {
+        let angle = Math.atan2(dy, dx);
+        let overlap = minDist - dist;
+        let pushX = Math.cos(angle) * overlap;
+        let pushY = Math.sin(angle) * overlap;
+        
+        p.x -= pushX * 0.3; p.y -= pushY * 0.3;
+        ball.x += pushX * 0.7; ball.y += pushY * 0.7;
+        
+        let tx = Math.cos(angle), ty = Math.sin(angle);
+        let v1 = p.vx*tx + p.vy*ty;
+        let v2 = ball.vx*tx + ball.vy*ty;
+        if (v1 - v2 > 0) {
+            let m1 = PHYS.playerMass, m2 = PHYS.ballMass;
+            let u1 = (v1 * (m1 - m2) + 2 * m2 * v2) / (m1 + m2);
+            let u2 = (v2 * (m2 - m1) + 2 * m1 * v1) / (m1 + m2);
+            p.vx += tx * (u1 - v1); p.vy += ty * (u1 - v1);
+            ball.vx += tx * (u2 - v2); ball.vy += ty * (u2 - v2);
+        }
+      }
+    });
+
+    // 4. COLLISION: Player vs Player
+    let p1 = players[0], p2 = players[1];
+    let pdx = p2.x - p1.x, pdy = p2.y - p1.y;
+    let pdist = Math.sqrt(pdx*pdx + pdy*pdy);
+    if (pdist < PHYS.playerRadius * 2) {
+      let angle = Math.atan2(pdy, pdx);
+      let overlap = (PHYS.playerRadius * 2 - pdist) / 2;
+      let tx = Math.cos(angle), ty = Math.sin(angle);
+      p1.x -= tx*overlap; p1.y -= ty*overlap;
+      p2.x += tx*overlap; p2.y += ty*overlap;
+      let v1 = p1.vx*tx + p1.vy*ty;
+      let v2 = p2.vx*tx + p2.vy*ty;
+      p1.vx -= tx*(v1-v2)*0.5; p1.vy -= ty*(v1-v2)*0.5;
+      p2.vx += tx*(v1-v2)*0.5; p2.vy += ty*(v1-v2)*0.5;
+    }
+
+    // 5. BALL WALLS & GOAL LOGIC
+    if (ball.y < FIELD.top + PHYS.ballRadius) { ball.y = FIELD.top + PHYS.ballRadius; ball.vy *= -PHYS.ballRestitution; }
+    if (ball.y > FIELD.bottom - PHYS.ballRadius) { ball.y = FIELD.bottom - PHYS.ballRadius; ball.vy *= -PHYS.ballRestitution; }
+
+    let goalTop = (H / 2) - FIELD.goalHalfHeight;
+    let goalBot = (H / 2) + FIELD.goalHalfHeight;
+
+    // Left Side
+    if (ball.x < FIELD.left + PHYS.ballRadius) {
+      if (ball.y > goalTop + PHYS.ballRadius && ball.y < goalBot - PHYS.ballRadius) {
+         if (ball.x < FIELD.left - PHYS.ballRadius) { goalScored('blue'); return; }
+      } else {
+        ball.x = FIELD.left + PHYS.ballRadius; ball.vx *= -PHYS.ballRestitution;
+      }
+    }
+    // Right Side
+    if (ball.x > FIELD.right - PHYS.ballRadius) {
+      if (ball.y > goalTop + PHYS.ballRadius && ball.y < goalBot - PHYS.ballRadius) {
+        if (ball.x > FIELD.right + PHYS.ballRadius) { goalScored('red'); return; }
+      } else {
+        ball.x = FIELD.right - PHYS.ballRadius; ball.vx *= -PHYS.ballRestitution;
+      }
+    }
+  }
+
+  // --- DRAWING ---
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    // 1. Field Background Stripes
+    let stripeW = (FIELD.right - FIELD.left) / 7;
+    for (let i = 0; i < 7; i++) {
+      ctx.fillStyle = (i % 2 === 0) ? '#4a6b53' : '#3e5e48';
+      ctx.fillRect(FIELD.left + i*stripeW, FIELD.top, stripeW, FIELD.bottom - FIELD.top);
+    }
+
+    // 1.5. Goal Areas (Vùng cấm địa - nơi được buff tốc độ) - Vẽ mờ
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)'; 
+    let gaDepth = (FIELD.right - FIELD.left) * 0.16;
+    let gaHalfH = FIELD.goalHalfHeight * 2.2;
+    let cy = H/2;
+    // Left Box
+    ctx.fillRect(FIELD.left, cy - gaHalfH, gaDepth, gaHalfH * 2);
+    // Right Box
+    ctx.fillRect(FIELD.right - gaDepth, cy - gaHalfH, gaDepth, gaHalfH * 2);
+
+    // 2. Lines
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    ctx.beginPath();
+    ctx.strokeRect(FIELD.left, FIELD.top, FIELD.right - FIELD.left, FIELD.bottom - FIELD.top);
+    ctx.moveTo(W/2, FIELD.top); ctx.lineTo(W/2, FIELD.bottom);
+    ctx.moveTo(W/2 + 70, H/2); ctx.arc(W/2, H/2, 70, 0, Math.PI*2);
+    ctx.stroke();
+
+    // 3. Goals
+    ctx.lineWidth = 5; ctx.strokeStyle = '#fff';
+    let gt = (H / 2) - FIELD.goalHalfHeight;
+    let gb = (H / 2) + FIELD.goalHalfHeight;
+
+    ctx.beginPath();
+    ctx.moveTo(FIELD.left, gt); ctx.lineTo(FIELD.left - FIELD.goalDepth, gt);
+    ctx.lineTo(FIELD.left - FIELD.goalDepth, gb); ctx.lineTo(FIELD.left, gb);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(FIELD.right, gt); ctx.lineTo(FIELD.right + FIELD.goalDepth, gt);
+    ctx.lineTo(FIELD.right + FIELD.goalDepth, gb); ctx.lineTo(FIELD.right, gb);
+    ctx.stroke();
+
+    // 4. Ball
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(ball.x, ball.y, PHYS.ballRadius, 0, Math.PI*2);
+    ctx.fill(); ctx.stroke();
+
+    // 5. Players
+    players.forEach(p => {
+      // Cooldown Ring
+      if (p.kickTimer > 0) {
+        ctx.strokeStyle = 'rgba(219, 28, 28, 0.75)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        let percent = p.kickTimer / PHYS.kickCooldownMax;
+        ctx.arc(p.x, p.y, PHYS.playerRadius + 6, -Math.PI/2, (-Math.PI/2) + (Math.PI*2 * percent), false);
+        ctx.stroke();
+      }
+      // Boost Glow
+      if (p.boostTimer > 0) {
+        ctx.shadowBlur = 15; ctx.shadowColor = '#f1c40f';
+      }
+      ctx.fillStyle = p.color; 
+      ctx.beginPath(); ctx.arc(p.x, p.y, PHYS.playerRadius, 0, Math.PI*2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      // Border
+      if (p.kickTimer > PHYS.kickCooldownMax - 10) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; } 
+      else if (p.kickTimer > 0) { ctx.strokeStyle = '#555'; ctx.lineWidth = 2; } 
+      else { ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 2; }
+      ctx.stroke();
+    });
+
+    // 6. HUD
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+    ctx.font = 'bold 20px monospace';
+    ctx.fillText(formatTime(gameState.timeLeft), W/2, 35);
+    ctx.font = 'bold 40px sans-serif';
+    ctx.fillStyle = '#e56e56'; ctx.fillText(gameState.redScore, W/2 - 60, 45);
+    ctx.fillStyle = '#5689e5'; ctx.fillText(gameState.blueScore, W/2 + 60, 45);
+  }
+
+  function gameLoop(time) {
+    if (screen !== 'playing') return;
+    let dt = (time - lastTime) / 1000;
+    if (dt > 0.1) dt = 0.1;
+    lastTime = time;
+
+    updateInputs();
+    updatePhysics(dt);
+    if (config.timeLimit < 99999) {
+      gameState.timeLeft -= dt;
+      if (gameState.timeLeft <= 0) handleGameOver('Time Limit Reached');
+    }
+    draw();
+    requestAnimationFrame(gameLoop);
+  }
+
+  goLobbyBtn.onclick = () => setScreen('lobby');
+  pickStadiumBtn.onclick = () => {
+    currentStadiumKey = (currentStadiumKey === 'Classic') ? 'Big Stadium' : 'Classic';
+    stadiumNameEl.innerText = currentStadiumKey;
+  };
+  startGameBtn.onclick = startGame;
+  backToLobbyBtn.onclick = () => setScreen('lobby');
+
+  setScreen('start');
+})();
+</script>
+</body>
+</html>
